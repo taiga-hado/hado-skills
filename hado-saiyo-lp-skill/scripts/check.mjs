@@ -13,7 +13,7 @@ const { chromium } = await import(pathToFileURL(path.join(HERE, 'node_modules/pl
 const WIDTHS = (process.env.WIDTHS || '320,360,375,390,414,430').split(',').map(Number);
 const targets = process.argv.slice(2);
 if (!targets.length) { console.error('usage: node check.mjs <index.html|URL> ...'); process.exit(2); }
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
 let failed = 0;
 for (const t of targets) {
   const url = /^https?:/.test(t) ? t : pathToFileURL(path.resolve(t)).href;

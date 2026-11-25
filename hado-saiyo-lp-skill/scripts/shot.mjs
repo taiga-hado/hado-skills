@@ -1,5 +1,7 @@
 // Full-page screenshots of an LP at phone (390x844, DPR 2) and desktop (1280) widths.
-// usage: node shot.mjs path/to/index.html     -> <dir>/shots/sp.png, sp_01.png.., pc.png
+// usage: node shot.mjs path/to/index.html            -> <dir>/shots/sp_fv.png, sp_01.png.., pc.png
+//        node shot.mjs http://localhost:4173/lp/<slug>/index.html OUT_DIR   (images under /lp/<slug>/images need a server)
+// CHROME_PATH=/path/to/chrome to use a specific browser binary instead of the installed Google Chrome.
 // First run installs playwright-core here (uses the installed Google Chrome, no browser download).
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,14 +12,17 @@ if (!fs.existsSync(path.join(HERE, 'node_modules/playwright-core'))) {
   execSync('npm i --no-save --silent playwright-core@1', { cwd: HERE, stdio: 'inherit' });
 }
 const { chromium } = await import(pathToFileURL(path.join(HERE, 'node_modules/playwright-core/index.mjs')).href);
-const html = path.resolve(process.argv[2]);
-const out = path.join(path.dirname(html), 'shots');
+const target = process.argv[2];
+if (!target) { console.error('usage: node shot.mjs <index.html|URL> [OUT_DIR]'); process.exit(2); }
+const isUrl = /^https?:/.test(target);
+const url = isUrl ? target : pathToFileURL(path.resolve(target)).href;
+const out = path.resolve(process.argv[3] || (isUrl ? 'shots' : path.join(path.dirname(path.resolve(target)), 'shots')));
 fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
 async function shoot(name, opts) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
-  await page.goto(pathToFileURL(html).href, { waitUntil: 'networkidle' });
+  await page.goto(url, { waitUntil: 'networkidle' });
   // trigger IntersectionObserver-driven effects, then return to top
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } scrollTo(0, 0); });
   await page.waitForTimeout(1200);
